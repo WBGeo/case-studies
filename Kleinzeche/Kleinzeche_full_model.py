@@ -14,6 +14,13 @@ Formations (youngest → oldest):
 Fault-1 active for Strat_Series1.  Gravel-1 and Loose-1 are post-fault.
 
 Coordinate system: UTM 32N  X 380040–380132  Y 5700884–5700938  Z 30–130 m a.s.l.
+
+Workflow: fault model -> structural model -> unstructured mesh. The script ends with the
+mesh:
+  - Meshing takes very long with the current settings (mesh_size=1), too long for a
+    regular run; increase mesh_size for a quick test.
+  - No simulation has been set up for this model yet. For a simulation example see
+    Kleinzeche_simple_model.py.
 """
 # Importing necessary libraries
 import json
@@ -77,15 +84,13 @@ fault_orientations   = pd.read_csv(os.path.join(_INPUT_DATA_DIR, 'fault1_orienta
 
 #%%
 
-# DIRTY FIX for create_unstructured_mesh_data(): with this model's fault
-# offset, the Strat_Series1 surfaces on the X~380048 side (hanging wall per
-# step3_prepare_input_data.py) land on a grid-boundary-aligned Z that trips a known
-# meshing bug. The input data here is low quality anyway, so nudge those
-# points down slightly to break the alignment. Never touches the original
-# surface_points df -- operates on a copy, only for Strat_Series1 formations
-# (Silt/Sand/Clay/Coal), only on the X~380048 side of Fault-1.
-_SHIFT_Z = -20.5  # m; adjust if this doesn't clear the meshing failure (was -2.0, bumped after -2.0 didn't clear the GMSH fragment() BOPAlgo_AlertBuilderFailed)
-_SHIFT_X_THRESHOLD = 380060.0  # separates the X~380048 cluster from Fault-1's trace (X 380050-380075) and the X~380090+ cluster
+# WORKAROUND for meshing (changes the geology, see README.md, "Known issues"):
+# lower the Strat_Series1 surface points on the hanging-wall side of Fault-1 (X < 380060)
+# by 20.5 m. Without the shift, meshing failed with a GMSH error
+# (fragment(): BOPAlgo_AlertBuilderFailed); -2 m was not enough. Works on a copy of the
+# surface points; the input files are unchanged.
+_SHIFT_Z = -20.5  # m
+_SHIFT_X_THRESHOLD = 380060.0  # between the X~380048 points and Fault-1's trace (X 380050-380075)
 _SHIFT_FORMATIONS = ('Silt-1', 'Sand-1', 'Silt-2', 'Sand-2', 'Silt-3', 'Sand-3', 'Clay-1', 'Coal-1', 'Clay-2')
 
 surface_points_shifted = surface_points.copy()
@@ -309,23 +314,25 @@ p.add_text('Boreholes', position=(0.065, 0.062), font_size=11, color='white', sh
 p.show()
 
 #%%
-z_e=_Z_MIN_MODEL-2
-# Compute 3D meshes based on the structural model result
-# WARNING: runtime is very long with mesh_size=1 (see README.md); increase mesh_size for a quick run.
+
+# Compute the unstructured mesh based on the structural model result.
+# NOTE: with mesh_size=1 this takes very long (too long for a regular run); increase
+# mesh_size (e.g. 5) for a quick test. No wells are included, and the lithology is not
+# mapped onto the mesh cells (mapping_litho='none').
+_Z_MIN_MESH = _Z_MIN_MODEL - 2
 mesh_explicit_unstructured = create_unstructured_mesh_data(
     geomodel_result=structural_model_result,
     tolerance=1,
-    #wells=wells,
-    extent=(380043, 380128, 5700896, 5700938, z_e, 125),
+    extent=(380043, 380128, 5700896, 5700938, _Z_MIN_MESH, 125),
     mesh_size=1,
     curve_mesh_size=8,
-    mapping_litho= 'none',
+    mapping_litho='none',
 )
 
 #%%
 
 # Plot the meshing results
-# plot_mesh_3d(mesh_explicit_unstructured, structural_model_result, show_plotter=True)
+plot_mesh_3d(mesh_explicit_unstructured, structural_model_result, show_plotter=True)
 
 #%%
 
@@ -334,3 +341,8 @@ mesh_explicit_unstructured = create_unstructured_mesh_data(
 # buf = export_mesh_results_to_exodus(mesh_explicit_unstructured, type='unstr')
 # with open("filename_kleinzeche_full.exo", "wb") as f:
 #     f.write(buf.getvalue())
+
+#%%
+
+# End of this workflow: no simulation has been set up for the full model yet
+# (see Kleinzeche_simple_model.py for the GOLEM simulation of the simple model).

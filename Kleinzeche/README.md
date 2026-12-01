@@ -102,4 +102,6 @@ unchanged.
   fails with a GMSH error, because those surfaces end up aligned with a grid
   boundary. This changes the geology and should be replaced by a fix in the mesher.
 - **Full model, meshing runtime:** with `mesh_size=1` the unstructured mesh takes
-  very long. Increase `mesh_size` for a quick run.
+  very long, too long for a regular run. Increase `mesh_size` for a quick run.
+- **Full model, no simulation:** the full model ends with the mesh; no simulation
+  has been set up for it yet.
