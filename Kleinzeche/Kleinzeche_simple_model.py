@@ -3,7 +3,7 @@ Kleinzeche — Simple (2.5D) structural model
 ============================================
 Simplified model using Profile A picks only, extruded along strike.
 Input data loaded from pre-built CSV files in input_data/.
-Run input_data/prepare_input_data.py to regenerate those files after re-picking.
+Run data_preparation/step3_prepare_input_data.py to regenerate those files after re-picking.
 
 Formations (youngest → oldest):
   Strat_Series3  Gravel-1
@@ -57,12 +57,13 @@ except NameError:
         raise RuntimeError("Start the console in the case-studies folder or in Kleinzeche/.")
 
 _INPUT_DATA_DIR = os.path.join(_SECTION_DIR, "input_data")
+_PREP_DIR = os.path.join(_SECTION_DIR, "data_preparation")
 
-# The shared Kleinzeche helpers (input_data/Kleinzeche_shared.py) are a local module, not an installed package
-if _INPUT_DATA_DIR not in sys.path:
-    sys.path.insert(0, _INPUT_DATA_DIR)
+# The shared Kleinzeche helpers (data_preparation/kleinzeche_shared.py) are a local module, not an installed package
+if _PREP_DIR not in sys.path:
+    sys.path.insert(0, _PREP_DIR)
 
-from Kleinzeche_shared import (
+from kleinzeche_shared import (
     BOREHOLES, BH_COLORS, COLLARS, Z_MIN, Z_MIN_A,
     FORMATION_COLORS, FAULT_FORMATIONS, FAULT_COLORS, TUBE_RADIUS,
     PATH_A, CSV_PATH, MARKER_CACHE,
@@ -290,26 +291,17 @@ p.show()
 
 # Compute 3D meshes based on the structural model result
 
-# Creare mesh
 # Implicit structured mesh (without engineering objects)
 mesh_implicit = create_implicit_structured_mesh(geomodel_result=structural_model_result)
 
 # Load engineering objects and compute explicit unstructured mesh
 wells = load_wells_from_csv(os.path.join(_INPUT_DATA_DIR, 'engineering_objects/kleinzeche_wells.csv'))
-# Refinement of mesh
-refinement = Refinement()
 
-# Linear refinement near wells
-refinement.wells=LinearWellRefinement(SizeMin=0.8, SizeMax=7.0, DistMin=30.0, DistMax=100.0)
-
-
-# Refinment around fault
-refinement.faults = FaultRefinement(
-    SizeMin=0.8,
-    SizeMax=7,
-    DistMin=50.0,
-    DistMax=100.0,
- )
+# --- Optional: mesh refinement near the wells and around the fault ---
+# Uncomment and pass refinement=refinement to create_unstructured_mesh_data (makes meshing slower).
+# refinement = Refinement()
+# refinement.wells = LinearWellRefinement(SizeMin=0.8, SizeMax=7.0, DistMin=30.0, DistMax=100.0)
+# refinement.faults = FaultRefinement(SizeMin=0.8, SizeMax=7, DistMin=50.0, DistMax=100.0)
 
 mesh_explicit_unstructured = create_unstructured_mesh_data(
     geomodel_result=structural_model_result,
@@ -317,8 +309,6 @@ mesh_explicit_unstructured = create_unstructured_mesh_data(
     wells=wells,
     mesh_size=3,
     curve_mesh_size=2,
-
-    #refinement= refinement
 )
 
 #%%

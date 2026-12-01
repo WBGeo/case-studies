@@ -8,20 +8,20 @@ import pyvista as pv
 from PIL import Image as PILImage
 
 # ── Local Kleinzeche imports ──────────────────────────────────────────────────
-# This script lives in input_data/, next to Kleinzeche_shared.py.
+# This script lives in data_preparation/, next to kleinzeche_shared.py.
 try:
-    _INPUT_DATA_DIR = os.path.dirname(os.path.abspath(__file__))
+    _PREP_DIR = os.path.dirname(os.path.abspath(__file__))
 except NameError:
     # Running as IPython cells (e.g. PyCharm console): __file__ not defined
-    _INPUT_DATA_DIR = next((d for d in (os.path.join(os.getcwd(), "Kleinzeche", "input_data"),
-                                        os.path.join(os.getcwd(), "input_data"), os.getcwd())
-                            if os.path.isfile(os.path.join(d, "Kleinzeche_shared.py"))), None)
-    if _INPUT_DATA_DIR is None:
-        raise RuntimeError("Start the console in the case-studies folder, in Kleinzeche/ or in Kleinzeche/input_data/.")
-if _INPUT_DATA_DIR not in sys.path:
-    sys.path.insert(0, _INPUT_DATA_DIR)
+    _PREP_DIR = next((d for d in (os.path.join(os.getcwd(), "Kleinzeche", "data_preparation"),
+                                  os.path.join(os.getcwd(), "data_preparation"), os.getcwd())
+                      if os.path.isfile(os.path.join(d, "kleinzeche_shared.py"))), None)
+    if _PREP_DIR is None:
+        raise RuntimeError("Start the console in the case-studies folder, in Kleinzeche/ or in Kleinzeche/data_preparation/.")
+if _PREP_DIR not in sys.path:
+    sys.path.insert(0, _PREP_DIR)
 
-from Kleinzeche_shared import (
+from kleinzeche_shared import (
     BOREHOLES, BH_COLORS, COLLARS, Z_MIN_A, Z_MIN_B,
     FORMATION_COLORS, FAULT_FORMATIONS, FAULT_COLORS, TUBE_RADIUS,
     PATH_A, PATH_B, CSV_PATH, MARKER_CACHE, SAT_IMG_PATH, SAT_EXT_PATH,
@@ -35,8 +35,8 @@ from Kleinzeche_shared import (
 #%%
 
 # Cross sections stored in path
-# Kleinzeche/input_data/Kleinzeche_profile_A.png
-# Kleinzeche/input_data/Kleinzeche_profile_B.png
+# Kleinzeche/data_preparation/source_data/Kleinzeche_profile_A.png
+# Kleinzeche/data_preparation/source_data/Kleinzeche_profile_B.png
 
 #%%
 
@@ -149,9 +149,8 @@ plane_B = make_section_mesh([to_local(c) for c in corners_B], bbox_B, img_size_B
 #%%
 
 # ── Satellite imagery (Esri World Imagery via contextily) ─────────────────────
-# Requires:  pip install contextily pyproj
-import contextily as cx
-from pyproj import Transformer
+# The image is stored in source_data/. Only downloading it again (after deleting
+# satellite.png) needs the extra packages:  pip install contextily pyproj
 
 # Bounding box from borehole extents + margin (metres, UTM 32N)
 _bh_xy  = np.array([bh[:2] for bh in BOREHOLES.values()])
@@ -167,6 +166,8 @@ if os.path.exists(SAT_IMG_PATH) and os.path.exists(SAT_EXT_PATH):
     with open(SAT_EXT_PATH) as f:
         sat_ext_utm = json.load(f)   # keys: xmin, xmax, ymin, ymax (UTM 32N)
 else:
+    import contextily as cx
+    from pyproj import Transformer
     print("Fetching satellite tiles…")
     # Convert UTM 32N (EPSG:32632) → Web Mercator (EPSG:3857) for contextily
     _to_merc = Transformer.from_crs("EPSG:32632", "EPSG:3857", always_xy=True)
@@ -241,7 +242,7 @@ plotter.show_bounds(
     ztitle='Elevation (m a.s.l.)',
 )
 
-# ── Borehole trajectories from df1_filtered.csv ──────────────────────────────
+# ── Borehole trajectories from borehole_formation_tops.csv ──────────────────────────────
 # Each CSV point marks the BOTTOM of a formation unit.
 # Segments are drawn from the borehole collar (or previous boundary) down to
 # each point and coloured by formation.  Fault points are shown as black spheres.

@@ -3,7 +3,7 @@ Kleinzeche — prepare input data for structural models
 ======================================================
 Builds surface_points, orientations, and fault data for both the full and
 simplified (simple) Kleinzeche models, then writes them as CSV files to
-this directory (input_data/).
+the model input folder (Kleinzeche/input_data/).
 
 Run once (or after re-picking contacts) to regenerate the CSVs.
 The generated files are committed to the repository so that the model
@@ -25,13 +25,13 @@ import sys
 import numpy as np
 import pandas as pd
 
-# ── Path setup — shared modules are siblings in the same input_data/ directory ─
+# ── Path setup — shared modules are siblings in the same data_preparation/ directory ─
 _HERE = os.path.dirname(os.path.abspath(__file__))
 if _HERE not in sys.path:
     sys.path.insert(0, _HERE)
 
-from Kleinzeche_shared import BOREHOLES, Z_MIN, CSV_PATH
-from Kleinzeche_section_picking import picks_to_dataframes, FORMATIONS_A
+from kleinzeche_shared import BOREHOLES, Z_MIN, CSV_PATH, INPUT_DATA_DIR
+from step2_pick_section_contacts import picks_to_dataframes, FORMATIONS_A
 
 # ══════════════════════════════════════════════════════════════════════════════
 # Shared: Fault-1  (identical for both models)
@@ -55,8 +55,8 @@ fault1_ori = pd.DataFrame([{
     'formation': 'Fault-1',
 }])
 
-fault1_sp.to_csv(os.path.join(_HERE, 'fault1_surface_points.csv'), index=False)
-fault1_ori.to_csv(os.path.join(_HERE, 'fault1_orientations.csv'), index=False)
+fault1_sp.to_csv(os.path.join(INPUT_DATA_DIR, 'fault1_surface_points.csv'), index=False)
+fault1_ori.to_csv(os.path.join(INPUT_DATA_DIR, 'fault1_orientations.csv'), index=False)
 print(f"Fault-1 : {len(fault1_sp)} surface pts  "
       f"normal G=({_fn[0]:.3f}, {_fn[1]:.3f}, {_fn[2]:.3f})")
 
@@ -91,7 +91,7 @@ full_sp = pd.concat([_sp_all, pd.DataFrame([
 _Z_MIN_FULL = Z_MIN - 10   # 30 m — extended to capture Clay/Coal in hanging wall
 full_sp = full_sp[full_sp['Z'] >= _Z_MIN_FULL].reset_index(drop=True)
 
-full_sp.to_csv(os.path.join(_HERE, 'full_surface_points.csv'), index=False)
+full_sp.to_csv(os.path.join(INPUT_DATA_DIR, 'full_surface_points.csv'), index=False)
 print(f"Full    : {len(full_sp)} surface pts  (Z_MIN = {_Z_MIN_FULL} m)")
 
 # ── Orientations ───────────────────────────────────────────────────────────────
@@ -132,7 +132,7 @@ for _fm in ['Clay-1', 'Coal-1', 'Clay-2']:
         _ori_rows.append(_ori_full(_cx, _cy, _fm))
 
 full_ori = pd.DataFrame(_ori_rows)
-full_ori.to_csv(os.path.join(_HERE, 'full_orientations.csv'), index=False)
+full_ori.to_csv(os.path.join(INPUT_DATA_DIR, 'full_orientations.csv'), index=False)
 print(f"Full    : {len(full_ori)} orientations")
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -152,7 +152,7 @@ _near = simple_sp.copy(); _near['Y'] = _Y_NEAR
 _far  = simple_sp.copy(); _far['Y']  = _Y_FAR
 simple_sp = pd.concat([simple_sp, _near, _far], ignore_index=True)
 
-simple_sp.to_csv(os.path.join(_HERE, 'simple_surface_points.csv'), index=False)
+simple_sp.to_csv(os.path.join(INPUT_DATA_DIR, 'simple_surface_points.csv'), index=False)
 print(f"Simple  : {len(simple_sp)} surface pts")
 
 # ── Orientations — upward (0,0,1) at X_MIN and X_MAX per formation ────────────
@@ -177,7 +177,7 @@ for _fm in FORMATIONS_A:
                           'formation': _fm})
 
 simple_ori = pd.DataFrame(_ori_rows)
-simple_ori.to_csv(os.path.join(_HERE, 'simple_orientations.csv'), index=False)
+simple_ori.to_csv(os.path.join(INPUT_DATA_DIR, 'simple_orientations.csv'), index=False)
 print(f"Simple  : {len(simple_ori)} orientations")
 
 print("\nAll CSV files written to input_data/")

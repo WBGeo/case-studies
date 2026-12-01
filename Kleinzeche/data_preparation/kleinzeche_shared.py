@@ -1,8 +1,8 @@
 """
 Kleinzeche shared constants and utility functions
 =================================================
-Imported by Kleinzeche_input_data.py, Kleinzeche_section_picking.py,
-Kleinzeche_full_model.py, and Kleinzeche_simple_model.py to avoid
+Imported by the data preparation steps (step1_*, step2_*, step3_*) and by
+Kleinzeche_full_model.py and Kleinzeche_simple_model.py to avoid
 duplicating borehole coordinates, formation colours, path definitions,
 and georeferencing helpers.
 """
@@ -13,17 +13,19 @@ import numpy as np
 
 # ── Paths (all __file__-relative) ─────────────────────────────────────────────
 
-INPUT_DATA_DIR = os.path.dirname(os.path.abspath(__file__))   # this file lives in input_data/
-SECTION_DIR    = os.path.dirname(INPUT_DATA_DIR)               # parent Kleinzeche/ folder
-CACHE_DIR      = os.path.join(SECTION_DIR, "cache")
+PREP_DIR       = os.path.dirname(os.path.abspath(__file__))   # this file lives in data_preparation/
+SECTION_DIR    = os.path.dirname(PREP_DIR)                     # parent Kleinzeche/ folder
+SOURCE_DIR     = os.path.join(PREP_DIR, "source_data")         # original data: section images, boreholes, satellite image
+PICKS_DIR      = os.path.join(PREP_DIR, "picks")               # hand-made picks on the section images
+INPUT_DATA_DIR = os.path.join(SECTION_DIR, "input_data")       # model input written by step 3, read by the models
 
-PATH_A       = os.path.join(INPUT_DATA_DIR, "Kleinzeche_profile_A.png")
-PATH_B       = os.path.join(INPUT_DATA_DIR, "Kleinzeche_profile_B.png")
-CSV_PATH     = os.path.join(INPUT_DATA_DIR, "df1_filtered.csv")
-MARKER_CACHE = os.path.join(CACHE_DIR,      "marker_pixels.json")
-PICKS_CACHE  = os.path.join(CACHE_DIR,      "section_picks.json")
-SAT_IMG_PATH = os.path.join(CACHE_DIR,      "satellite.png")
-SAT_EXT_PATH = os.path.join(CACHE_DIR,      "satellite_extent.json")
+PATH_A       = os.path.join(SOURCE_DIR, "Kleinzeche_profile_A.png")
+PATH_B       = os.path.join(SOURCE_DIR, "Kleinzeche_profile_B.png")
+CSV_PATH     = os.path.join(SOURCE_DIR, "borehole_formation_tops.csv")
+SAT_IMG_PATH = os.path.join(SOURCE_DIR, "satellite.png")
+SAT_EXT_PATH = os.path.join(SOURCE_DIR, "satellite_extent.json")
+MARKER_CACHE = os.path.join(PICKS_DIR,  "marker_pixels.json")
+PICKS_CACHE  = os.path.join(PICKS_DIR,  "section_picks.json")
 
 # ── Borehole surface coordinates (UTM 32N, WGS84: Easting, Northing, Elevation) ──
 

@@ -3,7 +3,7 @@ Kleinzeche — Full structural model
 ====================================
 Stratigraphic model with Fault-1 using picks from Profile A and Profile B.
 Input data loaded from pre-built CSV files in input_data/.
-Run input_data/prepare_input_data.py to regenerate those files after re-picking.
+Run data_preparation/step3_prepare_input_data.py to regenerate those files after re-picking.
 
 Formations (youngest → oldest):
   Strat_Series3  Gravel-1
@@ -50,12 +50,13 @@ except NameError:
         raise RuntimeError("Start the console in the case-studies folder or in Kleinzeche/.")
 
 _INPUT_DATA_DIR = os.path.join(_SECTION_DIR, "input_data")
+_PREP_DIR = os.path.join(_SECTION_DIR, "data_preparation")
 
-# The shared Kleinzeche helpers (input_data/Kleinzeche_shared.py) are a local module, not an installed package
-if _INPUT_DATA_DIR not in sys.path:
-    sys.path.insert(0, _INPUT_DATA_DIR)
+# The shared Kleinzeche helpers (data_preparation/kleinzeche_shared.py) are a local module, not an installed package
+if _PREP_DIR not in sys.path:
+    sys.path.insert(0, _PREP_DIR)
 
-from Kleinzeche_shared import (
+from kleinzeche_shared import (
     BOREHOLES, BH_COLORS, COLLARS, Z_MIN, Z_MIN_A, Z_MIN_B,
     FORMATION_COLORS, FAULT_FORMATIONS, FAULT_COLORS, TUBE_RADIUS,
     PATH_A, PATH_B, CSV_PATH, MARKER_CACHE,
@@ -78,7 +79,7 @@ fault_orientations   = pd.read_csv(os.path.join(_INPUT_DATA_DIR, 'fault1_orienta
 
 # DIRTY FIX for create_unstructured_mesh_data(): with this model's fault
 # offset, the Strat_Series1 surfaces on the X~380048 side (hanging wall per
-# prepare_input_data.py) land on a grid-boundary-aligned Z that trips a known
+# step3_prepare_input_data.py) land on a grid-boundary-aligned Z that trips a known
 # meshing bug. The input data here is low quality anyway, so nudge those
 # points down slightly to break the alignment. Never touches the original
 # surface_points df -- operates on a copy, only for Strat_Series1 formations
@@ -310,8 +311,7 @@ p.show()
 #%%
 z_e=_Z_MIN_MODEL-2
 # Compute 3D meshes based on the structural model result
-# DISTANCE_THRESHOLD must be << model extent to avoid removing all points from small models.
-# WARNING: Runtime extremely high
+# WARNING: runtime is very long with mesh_size=1 (see README.md); increase mesh_size for a quick run.
 mesh_explicit_unstructured = create_unstructured_mesh_data(
     geomodel_result=structural_model_result,
     tolerance=1,
@@ -325,12 +325,12 @@ mesh_explicit_unstructured = create_unstructured_mesh_data(
 #%%
 
 # Plot the meshing results
-# plot_mesh_3d(mesh_unstructured, structural_model_result, show_plotter=True)
+# plot_mesh_3d(mesh_explicit_unstructured, structural_model_result, show_plotter=True)
 
 #%%
 
 # Optional: Example of how to export the unstructured mesh to Exodus format.
 # Similar functions are available for other formats (VTU, VTK, FEFLOW, GMSH, STL, VTM, Ansys, Abaqus).
-# buf = export_mesh_results_to_exodus(mesh_unstructured)
+# buf = export_mesh_results_to_exodus(mesh_explicit_unstructured, type='unstr')
 # with open("filename_kleinzeche_full.exo", "wb") as f:
 #     f.write(buf.getvalue())
