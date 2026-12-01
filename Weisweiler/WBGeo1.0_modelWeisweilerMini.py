@@ -1,25 +1,20 @@
 # Importing necessary libraries
+from pathlib import Path
+
 import pandas as pd
-import os
 
 from core.object_components import InputData_StructuralElements, InputData_FaultElements
-
 from core.structural_modeling_components.structural_objects.grids.grid_classes import RegularGrid
-
-from core.structural_modeling_components.structural_modeling_visualization.structural_modeling_visualization import (plot_structural_model_2D, plot_structural_model_3D, plot_fault_model_2D, plot_fault_model_3D)
-
+from core.structural_modeling_components.structural_modeling_visualization.structural_modeling_visualization import (
+    plot_structural_model_2D, plot_structural_model_3D, plot_fault_model_2D, plot_fault_model_3D)
 from core.structural_modeling_components import general, general_faults
-from core.structural_modeling_components import general, general_faults
-from core.meshing_components.explicit.unstructured.mesh_data import create_unstructured_mesh_data
-from core.structural_modeling_components import general, general_faults
-from core.structural_modeling_components.structural_modeling_visualization.structural_modeling_visualization import (plot_structural_model_2D, plot_structural_model_3D, plot_fault_model_3D)
-
 from core.meshing_components.explicit.structured.mesh_data import create_structured_mesh_data
-from core.meshing_components.explicit.unstructured.mesh_data import create_unstructured_mesh_data
+from core.meshing_components.explicit.unstructured.mesh_data import (
+    create_unstructured_mesh_data,
+    load_wells_from_csv, load_shafts_from_csv, load_sources_from_csv,
+    load_planes_from_csv, load_ellipses_from_csv, load_triangulations_planes_from_csv)
 from core.meshing_components.meshing_visualization.meshing_visualization import plot_mesh_3d
 from core.meshing_components.implicit.export_implicit import create_implicit_structured_mesh
-from core.meshing_components.explicit.unstructured.mesh_data import create_unstructured_mesh_data, \
-  load_wells_from_csv, load_shafts_from_csv, load_sources_from_csv, load_planes_from_csv, load_ellipses_from_csv, load_triangulations_planes_from_csv
 from core.meshing_components.mesh_format.mesh_export import (
     export_mesh_results_to_exodus, export_mesh_results_to_vtu,
     export_mesh_results_to_vtk, export_mesh_results_to_feflow,
@@ -29,7 +24,15 @@ from core.meshing_components.mesh_format.mesh_export import (
 
 #%%
 
-cwd = os.getcwd()
+# Folder of this script, so the paths below work from any working directory.
+# Run cell by cell in a console (no __file__), start the console in the
+# case-studies folder or in Weisweiler/.
+try:
+    HERE = Path(__file__).resolve().parent
+except NameError:
+    HERE = next((p for p in (Path.cwd() / "Weisweiler", Path.cwd()) if (p / "input_data").is_dir()), None)
+    if HERE is None:
+        raise RuntimeError("Start the console in the case-studies folder or in Weisweiler/.")
 
 #%%
 
@@ -52,9 +55,9 @@ data_elements = InputData_StructuralElements(name='Model_9',
                                                      'MittlererKohlenkalkGP',
                                                      'CondrozGP')},
                                              surface_points=pd.read_csv(
-                                                 cwd + "/examples/case_studies/Weisweiler/input_data/geological_data/modelWeisweilerMini_surface_points_df.csv"),
+                                                 HERE / "input_data/geological_data/modelWeisweilerMini_surface_points_df.csv"),
                                              orientations=pd.read_csv(
-                                                 cwd + "/examples/case_studies/Weisweiler/input_data/geological_data/modelWeisweilerMini_orientations_df.csv")
+                                                 HERE / "input_data/geological_data/modelWeisweilerMini_orientations_df.csv")
                                              )
 
 # Create a StructuralFrame and include the fault frame

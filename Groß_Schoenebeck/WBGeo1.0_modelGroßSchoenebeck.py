@@ -34,7 +34,15 @@ from core.simulation_components.simulation_visualization.simulation_visualizatio
     plot_variable_at_a_time, plot_cross_section_2D, plot_builder_materials, plot_variable_time_series)
 #%%
 
-cwd = os.getcwd()
+# Folder of this script, so the paths below work from any working directory.
+# Run cell by cell in a console (no __file__), start the console in the
+# case-studies folder or in Groß_Schoenebeck/.
+try:
+    HERE = Path(__file__).resolve().parent
+except NameError:
+    HERE = next((p for p in (Path.cwd() / "Groß_Schoenebeck", Path.cwd()) if (p / "input_data").is_dir()), None)
+    if HERE is None:
+        raise RuntimeError("Start the console in the case-studies folder or in Groß_Schoenebeck/.")
 
 
 # ==============================================================================
@@ -64,11 +72,11 @@ cwd = os.getcwd()
 #%%
 
 # Load input data
-surface_points = pd.read_csv(cwd+"/examples/case_studies/Groß_Schoenebeck/input_data/geological_data/schoenebeck_surface_pointsdownsampled_full.csv")
-orientations = pd.read_csv(cwd+"/examples/case_studies/Groß_Schoenebeck/input_data/geological_data/schoenebeck_orientations_downsampled_full.csv")
+surface_points = pd.read_csv(HERE / "input_data/geological_data/schoenebeck_surface_pointsdownsampled_full.csv")
+orientations = pd.read_csv(HERE / "input_data/geological_data/schoenebeck_orientations_downsampled_full.csv")
 
-surface_points_faults = pd.read_csv(cwd+"/examples/case_studies/Groß_Schoenebeck/input_data/geological_data/schoenebeck_faults_surface_points_downsampled.csv")
-orientations_faults = pd.read_csv(cwd+"/examples/case_studies/Groß_Schoenebeck/input_data/geological_data/schoenebeck_faults_orientations_downsampled.csv")
+surface_points_faults = pd.read_csv(HERE / "input_data/geological_data/schoenebeck_faults_surface_points_downsampled.csv")
+orientations_faults = pd.read_csv(HERE / "input_data/geological_data/schoenebeck_faults_orientations_downsampled.csv")
 
 print(len(surface_points), len(orientations))
 print(len(surface_points_faults), len(orientations_faults))
@@ -234,10 +242,10 @@ mesh_implicit = create_implicit_structured_mesh(geomodel_result=structural_model
 
 
 # # Load engineering objects
-wells = load_wells_from_csv(cwd + "/examples/case_studies/Groß_Schoenebeck/input_data/engineering_objects/wells.csv")
-csv_files=(cwd + "/examples/case_studies/Groß_Schoenebeck/input_data/engineering_objects/seismic.csv",
-           cwd + "/examples/case_studies/Groß_Schoenebeck/input_data/engineering_objects/well.csv",
-           cwd + "/examples/case_studies/Groß_Schoenebeck/input_data/engineering_objects/multi.csv")
+wells = load_wells_from_csv(str(HERE / "input_data/engineering_objects/wells.csv"))
+csv_files=(str(HERE / "input_data/engineering_objects/seismic.csv"),
+           str(HERE / "input_data/engineering_objects/well.csv"),
+           str(HERE / "input_data/engineering_objects/multi.csv"))
 triangulations= load_triangulations_planes_from_csv(csv_files)
 
 # --- Optional: adaptive mesh refinement around objects ---
@@ -323,14 +331,14 @@ mesh_unstructured_with_objects = create_unstructured_mesh_data(
     refinement=refinement,
 )
 buf = export_mesh_results_to_exodus(mesh_unstructured_with_objects , type='unstr')
-with open("filename_Gross_Schoenebeck_SM_n.exo", "wb") as f:
+with open(HERE / "filename_Gross_Schoenebeck_SM_n.exo", "wb") as f:
     f.write(buf.getvalue())
 
 
 
 # create small model with rotation using csv files (instead of structual modeling results)
 #mesh_unstructured_with_objects2 = create_unstructured_mesh_data(
-#    geomodel_result= load_csv_surface_coordinates(cwd+"/examples/case_studies/Groß_Schoenebeck/input_data/surfaces"),
+#    geomodel_result= load_csv_surface_coordinates(str(HERE / "input_data/surfaces")),
 #    extent=extent,
 #    wells=wells,
 #    triangulations=triangulations,
@@ -361,8 +369,7 @@ with open("filename_Gross_Schoenebeck_SM_n.exo", "wb") as f:
 
 # Solving steady state of the problem using custom golem input file.
 reservoir_input_path = (
-    cwd
-    + "/examples/case_studies/Groß_Schoenebeck/input_data/simulation_files/steady_state.i"
+    str(HERE / "input_data/simulation_files/steady_state.i")
 )
 
 with open(reservoir_input_path, "r") as f:
@@ -379,9 +386,7 @@ model_GS_Xindyu_transient_results = run_simulation_golem(
     image_name="registry.git.rwth-aachen.de/wbgeo/container-registry/golem:latest",
     workspace_dir=os.environ.get("GOLEM_PROJECT_DIR", "./projects"),
     output_dir=(
-        cwd
-        + "/examples/case_studies/Groß_Schoenebeck/"
-          "GS_steady_state"
+        str(HERE / "GS_steady_state")
     ),
     nproc=4,
     stream_output=True,  # Show live GOLEM output (opt-in)
@@ -393,8 +398,7 @@ model_GS_Xindyu_transient_results = run_simulation_golem(
 # Solving transient state of the problem using custom golem input file.
 
 reservoir_input_trans_path = (
-    cwd
-    + "/examples/case_studies/Groß_Schoenebeck/input_data/simulation_files/transient_state.i"
+    str(HERE / "input_data/simulation_files/transient_state.i")
 )
 
 with open(reservoir_input_trans_path, "r") as f:
@@ -402,8 +406,7 @@ with open(reservoir_input_trans_path, "r") as f:
 
 # Auxiliary CSV/TXT files referenced by transient_circ.i as files/<name>.
 reservoir_auxiliary_files_dir = (
-    cwd
-    + "/examples/case_studies/Groß_Schoenebeck/input_data/simulation_files/files"
+    str(HERE / "input_data/simulation_files/files")
 )
 
 # Solving the problem with Golem
@@ -412,18 +415,14 @@ model_GS_Xindyu_sready_results = run_simulation_golem(
         input_file_contents=reservoir_input_trans,
         input_file_path=reservoir_input_trans_path,
         auxiliary_files_dir=reservoir_auxiliary_files_dir,
-        mesh_file=cwd
-        + "/examples/case_studies/Groß_Schoenebeck/"
-          "GS_steady_state/wbgeo_out.e",
+        mesh_file=str(HERE / "GS_steady_state/wbgeo_out.e"),
         geomodel_result=structural_model_result,
         print_linear_residuals=True,
     ),
     image_name="registry.git.rwth-aachen.de/wbgeo/container-registry/golem:latest",
     workspace_dir=os.environ.get("GOLEM_PROJECT_DIR", "./projects"),
     output_dir=(
-        cwd
-        + "/examples/case_studies/Groß_Schoenebeck/"
-          "GS_transient_state"
+        str(HERE / "GS_transient_state")
     ),
     nproc=3,
     stream_output=True,  # Show live GOLEM output (opt-in)
