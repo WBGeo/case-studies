@@ -8,13 +8,18 @@ import pyvista as pv
 from PIL import Image as PILImage
 
 # ── Local Kleinzeche imports ──────────────────────────────────────────────────
+# This script lives in input_data/, next to Kleinzeche_shared.py.
 try:
-    _SECTION_DIR = os.path.dirname(os.path.abspath(__file__))
+    _INPUT_DATA_DIR = os.path.dirname(os.path.abspath(__file__))
 except NameError:
-    # Running as IPython cells (e.g. PyCharm console) — __file__ not defined
-    _SECTION_DIR = os.path.join(os.getcwd(), "examples/case_studies/Kleinzeche")
-if _SECTION_DIR not in sys.path:
-    sys.path.insert(0, _SECTION_DIR)
+    # Running as IPython cells (e.g. PyCharm console): __file__ not defined
+    _INPUT_DATA_DIR = next((d for d in (os.path.join(os.getcwd(), "Kleinzeche", "input_data"),
+                                        os.path.join(os.getcwd(), "input_data"), os.getcwd())
+                            if os.path.isfile(os.path.join(d, "Kleinzeche_shared.py"))), None)
+    if _INPUT_DATA_DIR is None:
+        raise RuntimeError("Start the console in the case-studies folder, in Kleinzeche/ or in Kleinzeche/input_data/.")
+if _INPUT_DATA_DIR not in sys.path:
+    sys.path.insert(0, _INPUT_DATA_DIR)
 
 from Kleinzeche_shared import (
     BOREHOLES, BH_COLORS, COLLARS, Z_MIN_A, Z_MIN_B,
@@ -30,8 +35,8 @@ from Kleinzeche_shared import (
 #%%
 
 # Cross sections stored in path
-# examples/case_studies/Kleinzeche/Kleinzeche_profile_A.png
-# examples/case_studies/Kleinzeche/Kleinzeche_profile_B.png
+# Kleinzeche/input_data/Kleinzeche_profile_A.png
+# Kleinzeche/input_data/Kleinzeche_profile_B.png
 
 #%%
 

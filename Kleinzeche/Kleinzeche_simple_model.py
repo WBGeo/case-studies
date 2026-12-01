@@ -45,20 +45,24 @@ from core.meshing_components.explicit.unstructured.refinement_mesh import (
    LinearSourceRefinement,FunctionSourceRefinement, TriangulationRefinement, FaultRefinement)
 
 
-cwd = os.getcwd()
-
+# Folder of this script, so the paths below work from any working directory.
+# Run cell by cell in a console (no __file__), start the console in the
+# case-studies folder or in Kleinzeche/.
 try:
     _SECTION_DIR = os.path.dirname(os.path.abspath(__file__))
 except NameError:
-    _SECTION_DIR = os.path.join(os.getcwd(), "examples/case_studies/Kleinzeche")
+    _SECTION_DIR = next((d for d in (os.path.join(os.getcwd(), "Kleinzeche"), os.getcwd())
+                         if os.path.isdir(os.path.join(d, "input_data"))), None)
+    if _SECTION_DIR is None:
+        raise RuntimeError("Start the console in the case-studies folder or in Kleinzeche/.")
 
 _INPUT_DATA_DIR = os.path.join(_SECTION_DIR, "input_data")
 
-for _d in [_SECTION_DIR, _INPUT_DATA_DIR]:
-    if _d not in sys.path:
-        sys.path.insert(0, _d)
+# The shared Kleinzeche helpers (input_data/Kleinzeche_shared.py) are a local module, not an installed package
+if _INPUT_DATA_DIR not in sys.path:
+    sys.path.insert(0, _INPUT_DATA_DIR)
 
-from input_data.Kleinzeche_shared import (
+from Kleinzeche_shared import (
     BOREHOLES, BH_COLORS, COLLARS, Z_MIN, Z_MIN_A,
     FORMATION_COLORS, FAULT_FORMATIONS, FAULT_COLORS, TUBE_RADIUS,
     PATH_A, CSV_PATH, MARKER_CACHE,
