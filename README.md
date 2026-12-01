@@ -5,7 +5,7 @@ Real-world example workflows for [WBGeo](https://github.com/WBGeo/codebase), the
 | Case study | Contents |
 |---|---|
 | [`Groß_Schoenebeck`](Groß_Schoenebeck) | Geothermal research site (North German Basin): structural model, unstructured mesh with wells, GOLEM simulation input files |
-| [`Kleinzeche`](Kleinzeche) | Simple and full structural model with meshing |
+| [`Kleinzeche`](Kleinzeche) | Simple and full structural model with meshing; GOLEM heat storage simulation on the simple model |
 | [`Weisweiler`](Weisweiler) | Small demonstration model ("Mini") |
 
 ## Setup
@@ -30,7 +30,7 @@ pip install "wbgeo @ git+https://github.com/WBGeo/codebase.git" \
     --extra-index-url https://git.rwth-aachen.de/api/v4/projects/129570/packages/pypi/simple
 ```
 
-On Windows, the `sfepy` dependency needs a C compiler to build (see the [installation guide](https://wbgeo.github.io/)). The GOLEM simulations of Groß Schönebeck additionally need Docker.
+On Windows, the `sfepy` dependency needs a C compiler to build (see the [installation guide](https://wbgeo.github.io/)). The GOLEM simulations (Groß Schönebeck, Kleinzeche simple model) additionally need Docker.
 
 ## Running the scripts
 

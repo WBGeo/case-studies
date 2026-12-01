@@ -12,8 +12,12 @@ Formations (youngest → oldest):
 
 Fault-1 active for Strat_Series2 upward.  Gravel-1 is post-fault.
 
-Grid: 50 × 50 m square footprint centred on Profile A mid-point.
-  X : 380046 – 380096   Y : 5700883 – 5700933   Z : 40 – 130 m a.s.l.
+Grid (also the simulation box):
+  X : 380040 – 380120   Y : 5700875 – 5700945   Z : 40 – 125 m a.s.l. (ground surface at 125 m)
+
+Workflow: fault model -> structural model -> implicit and unstructured mesh with the wells
+MP1 and MO1 and the drift between them -> GOLEM simulation of a 90-day heat storage test
+(needs Docker with the GOLEM image).
 """
 # Importing necessary libraries
 import json
@@ -41,8 +45,12 @@ from core.meshing_components.meshing_visualization.meshing_visualization import 
 from core.meshing_components.implicit.export_implicit import create_implicit_structured_mesh
 from core.meshing_components.mesh_format.mesh_export import export_mesh_results_to_exodus
 from core.meshing_components.explicit.unstructured.refinement_mesh import (
-    Refinement, LinearWellRefinement, FunctionWellRefinement,EllipseRefinement,
-   LinearSourceRefinement,FunctionSourceRefinement, TriangulationRefinement, FaultRefinement)
+    Refinement, LinearWellRefinement, FaultRefinement)
+from core.simulation_components.simulation_packages.golem.golem_model_builder import GolemCustomBuilder
+from core.simulation_components.simulation_packages.golem.golem_run import run_simulation_golem
+from core.simulation_components.simulation_packages.simulation_export import export_simulation_results
+from core.simulation_components.simulation_visualization.simulation_visualization import (
+    plot_builder_materials, plot_variable_at_a_time, plot_cross_section_2D, plot_variable_time_series)
 
 
 # Folder of this script, so the paths below work from any working directory.
@@ -84,9 +92,10 @@ fault_orientations   = pd.read_csv(os.path.join(_INPUT_DATA_DIR, 'fault1_orienta
 
 #%%
 
-# Create a grid for the model
+# Create a grid for the model. The extent is also the simulation box: the GOLEM input file
+# (input_data/simulation/) assumes the ground surface at z = 125 m.
 grid = RegularGrid(
-    extent=(380030, 380110, 5700875, 5700945, Z_MIN, 130),
+    extent=(380040, 380120, 5700875, 5700945, Z_MIN, 125),
     resolution=(100, 100, 100),
 )
 
@@ -294,21 +303,23 @@ p.show()
 # Implicit structured mesh (without engineering objects)
 mesh_implicit = create_implicit_structured_mesh(geomodel_result=structural_model_result)
 
-# Load engineering objects and compute explicit unstructured mesh
+# Load engineering objects and compute explicit unstructured mesh:
+# wells MP1 and MO1 (drift level z 63 m up to 69 / 76 m) and the drift between them
 wells = load_wells_from_csv(os.path.join(_INPUT_DATA_DIR, 'engineering_objects/kleinzeche_wells.csv'))
 
-# --- Optional: mesh refinement near the wells and around the fault ---
-# Uncomment and pass refinement=refinement to create_unstructured_mesh_data (makes meshing slower).
-# refinement = Refinement()
-# refinement.wells = LinearWellRefinement(SizeMin=0.8, SizeMax=7.0, DistMin=30.0, DistMax=100.0)
-# refinement.faults = FaultRefinement(SizeMin=0.8, SizeMax=7, DistMin=50.0, DistMax=100.0)
+# Finer mesh around the wells (0.75 m at the wells, 3 m from 35 m distance on)
+refinement = Refinement()
+refinement.wells = LinearWellRefinement(SizeMin=0.75, SizeMax=3.0, DistMin=5.0, DistMax=35.0)
+
+# Optional: also refine around the fault (makes meshing slower)
+# refinement.faults = FaultRefinement(SizeMin=0.8, SizeMax=3.0, DistMin=5.0, DistMax=35.0)
 
 mesh_explicit_unstructured = create_unstructured_mesh_data(
     geomodel_result=structural_model_result,
-    tolerance=1,
     wells=wells,
     mesh_size=3,
     curve_mesh_size=2,
+    refinement=refinement,
 )
 
 #%%
@@ -323,4 +334,63 @@ plot_mesh_3d(mesh_implicit, structural_model_result, show_plotter=True)
 # Similar functions are available for other formats (VTU, VTK, FEFLOW, GMSH, STL, VTM, Ansys, Abaqus).
 # buf = export_mesh_results_to_exodus(mesh_explicit_unstructured, type='unstr')
 # with open("filename_kleinzeche_simple.exo", "wb") as f:
+#     f.write(buf.getvalue())
+
+#%%
+
+# Simulation with GOLEM: seasonal heat storage test (requires Docker with the GOLEM image)
+#
+# Water is pumped from MP1 into MO1 (rate 3, both at z = 69 m) for 90 days while the
+# injection point is held at 40 °C; the run then continues until 2 years to show the
+# recovery. The physics is a hand-written GOLEM input file (custom problem); the rock
+# properties per mesh block and the injection schedule are documented in its header.
+# A full run takes several hours on 4 cores and writes a few GB of results.
+_SIM_DIR = os.path.join(_INPUT_DATA_DIR, 'simulation')
+with open(os.path.join(_SIM_DIR, 'kleinzeche_simple_heat_storage.i'), encoding='utf-8') as _f:
+    golem_input = _f.read()
+
+golem_problem = GolemCustomBuilder(
+    input_file_contents=golem_input,
+    mesh_results=mesh_explicit_unstructured,
+    geomodel_result=structural_model_result,
+    # staged as files/ next to the input file (the injection schedule)
+    auxiliary_files_dir=os.path.join(_SIM_DIR, 'auxiliary'),
+)
+
+# Check the material assignment before running the solver
+plot_builder_materials(golem_problem)
+plot_builder_materials(golem_problem, property_name='permeability_initial')
+
+#%%
+
+# Run the simulation. GOLEM runs in a Docker container started from the image below.
+golem_image = "registry.git.rwth-aachen.de/wbgeo/container-registry/golem:latest"
+golem_results = run_simulation_golem(
+    problem=golem_problem,
+    image_name=golem_image,
+    workspace_dir=os.environ.get("GOLEM_PROJECT_DIR", "./projects"),
+    nproc=4,
+    stream_output=True,
+)
+
+#%%
+
+# Plot the simulation results: temperature at the end of the 90-day charging phase and
+# at the end of the run, a vertical section through both wells, and the temperature at
+# the top of MO1 over time
+_MO1 = (380091.6, 5700920.9, 69.0)
+_times = sorted(golem_results.nodes_by_time.keys())
+_day90 = min(_times, key=lambda t: abs(t - 90 * 86400))
+plot_variable_at_a_time(golem_results, "T", time=_day90, cmap="coolwarm")
+plot_variable_at_a_time(golem_results, "T", time=_times[-1], cmap="coolwarm")
+# vertical section through MP1 and MO1, day 90 next to the end of the run
+plot_cross_section_2D(golem_results, "T", time_a=_day90, time_b=_times[-1],
+                      origin=_MO1, normal=(-0.538, 0.843, 0.0), cmap="coolwarm")
+plot_variable_time_series(golem_results, "T", point=_MO1)
+
+#%%
+
+# Optional: Export the results (Exodus file, plus input files and solver output)
+# buf = export_simulation_results(golem_results, format="exodus")
+# with open("kleinzeche_simple_golem_results.zip", "wb") as f:
 #     f.write(buf.getvalue())

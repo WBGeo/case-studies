@@ -2,19 +2,20 @@
 
 Small shallow site model built from two geological cross-sections (Profile A and
 Profile B) and borehole data: a stratigraphic model with one fault (Fault-1),
-followed by meshing. Coordinates are UTM zone 32N (WGS84), elevations in metres
+followed by meshing and, for the simple model, a GOLEM simulation of a heat storage
+test. Coordinates are UTM zone 32N (WGS84), elevations in metres
 above sea level.
 
 There are two models:
 
 | Script | Model |
 |---|---|
-| `Kleinzeche_simple_model.py` | 2.5D model from Profile A only, extruded along strike; implicit and unstructured mesh with the wells |
-| `Kleinzeche_full_model.py` | Full model from Profiles A and B, incl. the Clay/Coal units below; unstructured mesh |
+| `Kleinzeche_simple_model.py` | 2.5D model from Profile A only, extruded along strike; implicit and unstructured mesh with the wells; GOLEM simulation of a 90-day heat storage test |
+| `Kleinzeche_full_model.py` | Full model from Profiles A and B, incl. the Clay/Coal units below; unstructured mesh (very long runtime, see below); no simulation yet |
 
 Both scripts compute the fault model and the structural model, show them in 2D and
 3D together with the section images and the borehole trajectories, and then mesh
-the result.
+the result. The simple model then runs the simulation (see below).
 
 ## Running
 
@@ -37,7 +38,10 @@ Kleinzeche/
   input_data/                     model input (written by step 3 below)
     simple_*.csv, full_*.csv        surface points and orientations of the two models
     fault1_*.csv                    Fault-1 (shared by both models)
-    engineering_objects/            well trajectories for meshing
+    engineering_objects/            well trajectories for meshing (MP1, MO1, drift)
+    simulation/                     GOLEM input of the simple model
+      kleinzeche_simple_heat_storage.i      physics, materials per mesh block, output
+      auxiliary/                            injection schedule (staged as files/ for GOLEM)
   data_preparation/               how input_data/ was made from the sections
     step1_georeference_sections.py
     step2_pick_section_contacts.py
@@ -51,6 +55,22 @@ Kleinzeche/
       marker_pixels.json              pixel positions of the boreholes on the sections
       section_picks.json              picked formation contacts
 ```
+
+## Simulation (simple model)
+
+The last part of `Kleinzeche_simple_model.py` simulates a seasonal heat storage test
+with GOLEM (thermo-hydraulic): water is pumped from well MP1 into well MO1 (rate 3,
+both at z = 69 m) for 90 days while the injection point is held at 40 °C, and the
+model runs on until 2 years to show the recovery. The model box is the structural
+model grid (ground surface at z = 125 m); the boundaries keep the hydrostatic pressure
+and the geothermal gradient.
+
+- The physics is a hand-written GOLEM input file (`input_data/simulation/`), run as a
+  custom problem on the WBGeo mesh. It refers to the mesh blocks by number (1–9 rock
+  units from the bottom up, 10–11 Fault-1, 12–14 wells and drift). If you change the
+  model or the wells, check the assignment with `plot_builder_materials` before running.
+- Needs Docker with the GOLEM image. A full run takes a few hours on 4 cores and
+  writes several GB of results.
 
 ## Data preparation (only to change the input data)
 
