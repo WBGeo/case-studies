@@ -6,7 +6,7 @@ Real-world example workflows for [WBGeo](https://github.com/WBGeo/codebase), the
 |---|---|
 | [`Groß_Schoenebeck`](Groß_Schoenebeck) | Geothermal research site (North German Basin): structural model, unstructured mesh with wells, GOLEM simulation input files |
 | [`Kleinzeche`](Kleinzeche) | Simple and full structural model with meshing; GOLEM heat storage simulation on the simple model |
-| [`Weisweiler`](Weisweiler) | Small demonstration model ("Mini") |
+| [`Weisweiler`](Weisweiler) | Outdated small demonstration model with an implicit mesh; work in progress, an updated model is in preparation |
 
 ## Setup
 
@@ -37,7 +37,7 @@ On Windows, the `sfepy` dependency needs a C compiler to build (see the [install
 Clone this repository and run a script with the environment from above, e.g.
 
 ```bash
-python Weisweiler/WBGeo1.0_modelWeisweilerMini.py
+python Kleinzeche/Kleinzeche_simple_model.py
 ```
 
 All paths are relative to the script itself, so the working directory does not matter. The scripts are split into cells (`#%%`); to run them cell by cell in an interactive console (e.g. PyCharm, VS Code), start the console in the root of this repository or in the case study's folder.
