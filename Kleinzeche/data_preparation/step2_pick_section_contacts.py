@@ -33,8 +33,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-from Kleinzeche_shared import (
-    SECTION_DIR, INPUT_DATA_DIR, CACHE_DIR,
+from kleinzeche_shared import (
     PATH_A, PATH_B, MARKER_CACHE, PICKS_CACHE,
     BOREHOLES, Z_MIN_A, Z_MIN_B, FORMATION_COLORS,
     find_data_bbox,

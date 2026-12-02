@@ -3,7 +3,7 @@ Kleinzeche — Full structural model
 ====================================
 Stratigraphic model with Fault-1 using picks from Profile A and Profile B.
 Input data loaded from pre-built CSV files in input_data/.
-Run input_data/prepare_input_data.py to regenerate those files after re-picking.
+Run data_preparation/step3_prepare_input_data.py to regenerate those files after re-picking.
 
 Formations (youngest → oldest):
   Strat_Series3  Gravel-1
@@ -11,9 +11,16 @@ Formations (youngest → oldest):
   Strat_Series1  Silt-1 / Sand-1 / Silt-2 / Sand-2 / Silt-3 / Sand-3
                  Clay-1 / Coal-1 / Clay-2
 
-Fault-1 active for Strat_Series1.  Gravel-1 and Loose-1 are post-fault.
+Fault-1 offsets Strat_Series1 only.  Gravel-1 and Loose-1 are post-fault.
 
 Coordinate system: UTM 32N  X 380040–380132  Y 5700884–5700938  Z 30–130 m a.s.l.
+
+Workflow: fault model -> structural model -> unstructured mesh. The script ends with the
+mesh (state and open points: see README.md, "Workflow and current state"):
+  - mesh_size=2.5 meshes in about 1.5 minutes; a finer mesh (mesh_size=1) takes
+    very long.
+  - No simulation has been set up for this model yet. For a simulation example see
+    Kleinzeche_simple_model.py.
 """
 # Importing necessary libraries
 import json
@@ -38,18 +45,25 @@ from core.meshing_components.explicit.unstructured.mesh_data import create_unstr
 from core.meshing_components.meshing_visualization.meshing_visualization import plot_mesh_3d
 from core.meshing_components.mesh_format.mesh_export import export_mesh_results_to_exodus
 
+# Folder of this script, so the paths below work from any working directory.
+# Run cell by cell in a console (no __file__), start the console in the
+# case-studies folder or in Kleinzeche/.
 try:
     _SECTION_DIR = os.path.dirname(os.path.abspath(__file__))
 except NameError:
-    _SECTION_DIR = os.path.join(os.getcwd(), "examples/case_studies/Kleinzeche")
+    _SECTION_DIR = next((d for d in (os.path.join(os.getcwd(), "Kleinzeche"), os.getcwd())
+                         if os.path.isdir(os.path.join(d, "input_data"))), None)
+    if _SECTION_DIR is None:
+        raise RuntimeError("Start the console in the case-studies folder or in Kleinzeche/.")
 
 _INPUT_DATA_DIR = os.path.join(_SECTION_DIR, "input_data")
+_PREP_DIR = os.path.join(_SECTION_DIR, "data_preparation")
 
-for _d in [_SECTION_DIR, _INPUT_DATA_DIR]:
-    if _d not in sys.path:
-        sys.path.insert(0, _d)
+# The shared Kleinzeche helpers (data_preparation/kleinzeche_shared.py) are a local module, not an installed package
+if _PREP_DIR not in sys.path:
+    sys.path.insert(0, _PREP_DIR)
 
-from input_data.Kleinzeche_shared import (
+from kleinzeche_shared import (
     BOREHOLES, BH_COLORS, COLLARS, Z_MIN, Z_MIN_A, Z_MIN_B,
     FORMATION_COLORS, FAULT_FORMATIONS, FAULT_COLORS, TUBE_RADIUS,
     PATH_A, PATH_B, CSV_PATH, MARKER_CACHE,
@@ -67,27 +81,6 @@ surface_points       = pd.read_csv(os.path.join(_INPUT_DATA_DIR, 'full_surface_p
 orientations         = pd.read_csv(os.path.join(_INPUT_DATA_DIR, 'full_orientations.csv'))
 fault_surface_points = pd.read_csv(os.path.join(_INPUT_DATA_DIR, 'fault1_surface_points.csv'))
 fault_orientations   = pd.read_csv(os.path.join(_INPUT_DATA_DIR, 'fault1_orientations.csv'))
-
-#%%
-
-# DIRTY FIX for create_unstructured_mesh_data(): with this model's fault
-# offset, the Strat_Series1 surfaces on the X~380048 side (hanging wall per
-# prepare_input_data.py) land on a grid-boundary-aligned Z that trips a known
-# meshing bug. The input data here is low quality anyway, so nudge those
-# points down slightly to break the alignment. Never touches the original
-# surface_points df -- operates on a copy, only for Strat_Series1 formations
-# (Silt/Sand/Clay/Coal), only on the X~380048 side of Fault-1.
-_SHIFT_Z = -20.5  # m; adjust if this doesn't clear the meshing failure (was -2.0, bumped after -2.0 didn't clear the GMSH fragment() BOPAlgo_AlertBuilderFailed)
-_SHIFT_X_THRESHOLD = 380060.0  # separates the X~380048 cluster from Fault-1's trace (X 380050-380075) and the X~380090+ cluster
-_SHIFT_FORMATIONS = ('Silt-1', 'Sand-1', 'Silt-2', 'Sand-2', 'Silt-3', 'Sand-3', 'Clay-1', 'Coal-1', 'Clay-2')
-
-surface_points_shifted = surface_points.copy()
-_shift_mask = (
-    surface_points_shifted['formation'].isin(_SHIFT_FORMATIONS)
-    & (surface_points_shifted['X'] < _SHIFT_X_THRESHOLD)
-)
-surface_points_shifted.loc[_shift_mask, 'Z'] += _SHIFT_Z
-print(f"Shifted {_shift_mask.sum()} surface points by {_SHIFT_Z} m (X < {_SHIFT_X_THRESHOLD}, Strat_Series1 formations)")
 
 #%%
 
@@ -155,7 +148,7 @@ for _series, _fms in _ALL_SERIES:
 data_elements = InputData_StructuralElements(
     name='Kleinzeche_full',
     mapping_object=mapping_object,
-    surface_points=surface_points_shifted,
+    surface_points=surface_points,
     orientations=orientations,
 )
 
@@ -302,29 +295,37 @@ p.add_text('Boreholes', position=(0.065, 0.062), font_size=11, color='white', sh
 p.show()
 
 #%%
-z_e=_Z_MIN_MODEL-2
-# Compute 3D meshes based on the structural model result
-# DISTANCE_THRESHOLD must be << model extent to avoid removing all points from small models.
-# WARNING: Runtime extremely high
+
+# Compute the unstructured mesh based on the structural model result (no wells).
+# mesh_size: element size in m. 2.5 takes about 1.5 minutes (187,000 tetrahedra); a finer
+# mesh (mesh_size=1) takes very long.
+# Mesh box: the structural grid, cut at the ground surface (z 125 m, the borehole collars).
+# Keep the box within the structural grid: the surfaces end shortly beyond it, and where
+# the box reaches past them GMSH cannot separate the units (they merge into one block).
+# mapping_litho='none' keeps the raw GMSH blocks for inspection.
 mesh_explicit_unstructured = create_unstructured_mesh_data(
     geomodel_result=structural_model_result,
     tolerance=1,
-    #wells=wells,
-    extent=(380043, 380128, 5700896, 5700938, z_e, 125),
-    mesh_size=1,
+    extent=(380040, 380132, 5700884, 5700938, _Z_MIN_MODEL, 125),
+    mesh_size=2.5,
     curve_mesh_size=8,
-    mapping_litho= 'none',
+    mapping_litho='automatic_centers',
 )
 
 #%%
 
 # Plot the meshing results
-# plot_mesh_3d(mesh_unstructured, structural_model_result, show_plotter=True)
+plot_mesh_3d(mesh_explicit_unstructured, structural_model_result, show_plotter=True)
 
 #%%
 
 # Optional: Example of how to export the unstructured mesh to Exodus format.
 # Similar functions are available for other formats (VTU, VTK, FEFLOW, GMSH, STL, VTM, Ansys, Abaqus).
-# buf = export_mesh_results_to_exodus(mesh_unstructured)
+# buf = export_mesh_results_to_exodus(mesh_explicit_unstructured, type='unstr')
 # with open("filename_kleinzeche_full.exo", "wb") as f:
 #     f.write(buf.getvalue())
+
+#%%
+
+# End of this workflow: no simulation has been set up for the full model yet
+# (see Kleinzeche_simple_model.py for the GOLEM simulation of the simple model).

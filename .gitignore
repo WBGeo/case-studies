@@ -1,0 +1,18 @@
+# IDE and Python
+.idea/
+.vscode/
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Outputs written by the case-study scripts
+*.exo
+*.e
+*.vtu
+*.vtk
+*.vtm
+*.msh
+Groß_Schoenebeck/GS_steady_state/
+Groß_Schoenebeck/GS_transient_state/
+projects/
