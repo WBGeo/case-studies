@@ -1,3 +1,11 @@
+"""
+Kleinzeche — step 1: georeference the cross-sections
+=====================================================
+Places the two section images (Profile A and Profile B) in 3D using the borehole
+positions marked on them (picks/marker_pixels.json; asked for interactively if the
+file is missing or incomplete) and shows sections, borehole trajectories and the
+satellite image together. Only needed to change the input data (see README.md).
+"""
 import os
 import sys
 import json

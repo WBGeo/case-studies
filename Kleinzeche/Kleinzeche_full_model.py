@@ -11,14 +11,14 @@ Formations (youngest → oldest):
   Strat_Series1  Silt-1 / Sand-1 / Silt-2 / Sand-2 / Silt-3 / Sand-3
                  Clay-1 / Coal-1 / Clay-2
 
-Fault-1 active for Strat_Series1.  Gravel-1 and Loose-1 are post-fault.
+Fault-1 offsets Strat_Series1 only.  Gravel-1 and Loose-1 are post-fault.
 
 Coordinate system: UTM 32N  X 380040–380132  Y 5700884–5700938  Z 30–130 m a.s.l.
 
 Workflow: fault model -> structural model -> unstructured mesh. The script ends with the
-mesh:
-  - Meshing takes very long with the current settings (mesh_size=1), too long for a
-    regular run; increase mesh_size for a quick test.
+mesh (state and open points: see README.md, "Workflow and current state"):
+  - mesh_size=2.5 meshes in about 1.5 minutes; a finer mesh (mesh_size=1) takes
+    very long.
   - No simulation has been set up for this model yet. For a simulation example see
     Kleinzeche_simple_model.py.
 """
@@ -81,25 +81,6 @@ surface_points       = pd.read_csv(os.path.join(_INPUT_DATA_DIR, 'full_surface_p
 orientations         = pd.read_csv(os.path.join(_INPUT_DATA_DIR, 'full_orientations.csv'))
 fault_surface_points = pd.read_csv(os.path.join(_INPUT_DATA_DIR, 'fault1_surface_points.csv'))
 fault_orientations   = pd.read_csv(os.path.join(_INPUT_DATA_DIR, 'fault1_orientations.csv'))
-
-#%%
-
-# WORKAROUND for meshing (changes the geology, see README.md, "Known issues"):
-# lower the Strat_Series1 surface points on the hanging-wall side of Fault-1 (X < 380060)
-# by 20.5 m. Without the shift, meshing failed with a GMSH error
-# (fragment(): BOPAlgo_AlertBuilderFailed); -2 m was not enough. Works on a copy of the
-# surface points; the input files are unchanged.
-_SHIFT_Z = -20.5  # m
-_SHIFT_X_THRESHOLD = 380060.0  # between the X~380048 points and Fault-1's trace (X 380050-380075)
-_SHIFT_FORMATIONS = ('Silt-1', 'Sand-1', 'Silt-2', 'Sand-2', 'Silt-3', 'Sand-3', 'Clay-1', 'Coal-1', 'Clay-2')
-
-surface_points_shifted = surface_points.copy()
-_shift_mask = (
-    surface_points_shifted['formation'].isin(_SHIFT_FORMATIONS)
-    & (surface_points_shifted['X'] < _SHIFT_X_THRESHOLD)
-)
-surface_points_shifted.loc[_shift_mask, 'Z'] += _SHIFT_Z
-print(f"Shifted {_shift_mask.sum()} surface points by {_SHIFT_Z} m (X < {_SHIFT_X_THRESHOLD}, Strat_Series1 formations)")
 
 #%%
 
@@ -167,7 +148,7 @@ for _series, _fms in _ALL_SERIES:
 data_elements = InputData_StructuralElements(
     name='Kleinzeche_full',
     mapping_object=mapping_object,
-    surface_points=surface_points_shifted,
+    surface_points=surface_points,
     orientations=orientations,
 )
 
@@ -315,18 +296,20 @@ p.show()
 
 #%%
 
-# Compute the unstructured mesh based on the structural model result.
-# NOTE: with mesh_size=1 this takes very long (too long for a regular run); increase
-# mesh_size (e.g. 5) for a quick test. No wells are included, and the lithology is not
-# mapped onto the mesh cells (mapping_litho='none').
-_Z_MIN_MESH = _Z_MIN_MODEL - 2
+# Compute the unstructured mesh based on the structural model result (no wells).
+# mesh_size: element size in m. 2.5 takes about 1.5 minutes (187,000 tetrahedra); a finer
+# mesh (mesh_size=1) takes very long.
+# Mesh box: the structural grid, cut at the ground surface (z 125 m, the borehole collars).
+# Keep the box within the structural grid: the surfaces end shortly beyond it, and where
+# the box reaches past them GMSH cannot separate the units (they merge into one block).
+# mapping_litho='none' keeps the raw GMSH blocks for inspection.
 mesh_explicit_unstructured = create_unstructured_mesh_data(
     geomodel_result=structural_model_result,
     tolerance=1,
-    extent=(380043, 380128, 5700896, 5700938, _Z_MIN_MESH, 125),
-    mesh_size=1,
+    extent=(380040, 380132, 5700884, 5700938, _Z_MIN_MODEL, 125),
+    mesh_size=2.5,
     curve_mesh_size=8,
-    mapping_litho='none',
+    mapping_litho='automatic_centers',
 )
 
 #%%

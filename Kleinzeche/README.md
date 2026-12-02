@@ -10,8 +10,8 @@ There are two models:
 
 | Script | Model |
 |---|---|
-| `Kleinzeche_simple_model.py` | 2.5D model from Profile A only, extruded along strike; implicit and unstructured mesh with the wells; GOLEM simulation of a 90-day heat storage test |
-| `Kleinzeche_full_model.py` | Full model from Profiles A and B, incl. the Clay/Coal units below; unstructured mesh (very long runtime, see below); no simulation yet |
+| `Kleinzeche_simple_model.py` | 2.5D model from Profile A only, extruded along strike; unstructured mesh with the wells; GOLEM simulation of a 90-day heat storage test |
+| `Kleinzeche_full_model.py` | Full model from Profiles A and B, incl. the Clay/Coal units below; unstructured mesh; no simulation yet |
 
 Both scripts compute the fault model and the structural model, show them in 2D and
 3D together with the section images and the borehole trajectories, and then mesh
@@ -31,52 +31,29 @@ data preparation below.
 
 ## Directory structure
 
-```
-Kleinzeche/
-  Kleinzeche_simple_model.py      model scripts: run these
-  Kleinzeche_full_model.py
-  input_data/                     model input (written by step 3 below)
-    simple_*.csv, full_*.csv        surface points and orientations of the two models
-    fault1_*.csv                    Fault-1 (shared by both models)
-    engineering_objects/            well trajectories for meshing (MP1, MO1, drift)
-    simulation/                     GOLEM input of the simple model
-      kleinzeche_simple_heat_storage.i      physics, materials per mesh block, output
-      auxiliary/                            injection schedule (staged as files/ for GOLEM)
-  data_preparation/               how input_data/ was made from the sections
-    step1_georeference_sections.py
-    step2_pick_section_contacts.py
-    step3_prepare_input_data.py
-    kleinzeche_shared.py            shared paths, borehole coordinates, colours, georeferencing
-    source_data/                    original data
-      Kleinzeche_profile_A.png, Kleinzeche_profile_B.png   cross-section images
-      borehole_formation_tops.csv                          formation tops in the boreholes
-      satellite.png, satellite_extent.json                 satellite image for the overview plot
-    picks/                          hand-made picks on the section images
-      marker_pixels.json              pixel positions of the boreholes on the sections
-      section_picks.json              picked formation contacts
-```
+| Path | Contents |
+|---|---|
+| `Kleinzeche_simple_model.py`, `Kleinzeche_full_model.py` | Model scripts: run these |
+| `input_data/` | Model input, written by data preparation step 3 |
+| `input_data/simple_*.csv`, `input_data/full_*.csv` | Surface points and orientations of the two models |
+| `input_data/fault1_*.csv` | Fault-1 (shared by both models) |
+| `input_data/engineering_objects/` | Well trajectories for meshing (MP1, MO1, drift) |
+| `input_data/simulation/kleinzeche_simple_heat_storage.i` | GOLEM input of the simple model: physics, materials per mesh block, output |
+| `input_data/simulation/auxiliary/` | Injection schedule (staged as `files/` for GOLEM) |
+| `data_preparation/step1_*.py` ... `step3_*.py` | How `input_data/` was made from the sections (see below) |
+| `data_preparation/kleinzeche_shared.py` | Shared paths, borehole coordinates, colours, georeferencing |
+| `data_preparation/source_data/` | Original data: section images (`Kleinzeche_profile_A.png`, `Kleinzeche_profile_B.png`), formation tops in the boreholes (`borehole_formation_tops.csv`), satellite image for the overview plot |
+| `data_preparation/picks/` | Hand-made picks on the section images: borehole positions (`marker_pixels.json`), formation contacts (`section_picks.json`) |
 
-## Simulation (simple model)
+## Workflow and current state
 
-The last part of `Kleinzeche_simple_model.py` simulates a seasonal heat storage test
-with GOLEM (thermo-hydraulic): water is pumped from well MP1 into well MO1 (rate 3,
-both at z = 69 m) for 90 days while the injection point is held at 40 °C, and the
-model runs on until 2 years to show the recovery. The model box is the structural
-model grid (ground surface at z = 125 m); the boundaries keep the hydrostatic pressure
-and the geothermal gradient.
+### 1. Data preparation
 
-- The physics is a hand-written GOLEM input file (`input_data/simulation/`), run as a
-  custom problem on the WBGeo mesh. It refers to the mesh blocks by number (1–9 rock
-  units from the bottom up, 10–11 Fault-1, 12–14 wells and drift). If you change the
-  model or the wells, check the assignment with `plot_builder_materials` before running.
-- Needs Docker with the GOLEM image. A full run takes a few hours on 4 cores and
-  writes several GB of results.
-
-## Data preparation (only to change the input data)
+> **Only needed to change the input data.** The model scripts read the finished
+> files in `input_data/`; skip this step to run the models.
 
 The model input was derived from the section images in three steps. The results of
-every step are stored in this repository, so the steps only need to be repeated to
-change the picks.
+every step are stored in this repository.
 
 1. **`step1_georeference_sections.py`**: georeferences the two section images using
    the borehole positions marked on them (`picks/marker_pixels.json`) and shows
@@ -94,14 +71,55 @@ skips every formation that is already picked (delete its entry to pick it again)
 Step 3 reproduces the stored `input_data/` exactly as long as the picks are
 unchanged.
 
-## Known issues
+**Open:** none at the moment.
 
-- **Full model, surface point shift before meshing:** the script lowers the
-  Strat_Series1 surface points on the hanging-wall side of Fault-1 by 20.5 m
-  (`_SHIFT_Z`) before building the structural model. Without the shift, meshing
-  fails with a GMSH error, because those surfaces end up aligned with a grid
-  boundary. This changes the geology and should be replaced by a fix in the mesher.
-- **Full model, meshing runtime:** with `mesh_size=1` the unstructured mesh takes
-  very long, too long for a regular run. Increase `mesh_size` for a quick run.
-- **Full model, no simulation:** the full model ends with the mesh; no simulation
-  has been set up for it yet.
+### 2. Structural model
+
+Both scripts build the fault model of Fault-1 and the stratigraphic model on a
+regular grid and plot them together with the section images and the boreholes.
+The simple model uses the Profile A picks only, extruded along strike; the full
+model uses both profiles and includes the Clay/Coal units below. Both models use the
+picked data unchanged (an earlier version of the full model shifted some surface
+points to work around a meshing error; this is no longer needed).
+
+**Open:** review the full model against the sections and boreholes, in particular the
+Clay/Coal units in the hanging wall.
+
+### 3. Meshing
+
+Both models use the unstructured mesher.
+
+- **Simple model:** wells MP1 and MO1 and the drift between them are embedded, with
+  finer elements around the wells (about 404,000 tetrahedra).
+- **Full model:** no wells yet; `mesh_size=2.5` meshes in about 1.5 minutes. The mesh
+  box is the structural grid, cut at the ground surface (z = 125 m). Keep the box
+  within the structural grid: where it reaches past the surfaces, the units are not
+  separated.
+
+**Open:**
+- Decide on the mesh resolution.
+- Optional: add more engineering objects to reflect the mine structure better.
+
+### 4. Simulation
+
+The last part of `Kleinzeche_simple_model.py` simulates a seasonal heat storage test
+with GOLEM (thermo-hydraulic): water is pumped from well MP1 into well MO1
+(`constant_rate = 3` in the GOLEM input, both at z = 69 m) for 90 days while the injection point is held at 40 °C, and the
+model runs on until 2 years to show the recovery. The model box is the structural
+model grid (ground surface at z = 125 m); the boundaries keep the hydrostatic pressure
+and the geothermal gradient.
+
+- The physics is a hand-written GOLEM input file (`input_data/simulation/`), run as a
+  custom problem on the WBGeo mesh. It refers to the mesh blocks by number (1–9 rock
+  units from the bottom up, 10–11 Fault-1, 12–14 wells and drift). If you change the
+  model or the wells, check the assignment with `plot_builder_materials` before running.
+- Needs Docker with the GOLEM image. A full run takes a few hours on 4 cores and
+  writes several GB of results.
+- The setup reproduces the mesh of the earlier presentation run; a complete run with
+  the current WBGeo version has not been checked yet.
+
+The full model has no simulation yet.
+
+**Open:**
+- Review the simulation settings.
+- Run the simulation on the full model.

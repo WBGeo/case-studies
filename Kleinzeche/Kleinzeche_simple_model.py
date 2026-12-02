@@ -10,12 +10,12 @@ Formations (youngest → oldest):
   Strat_Series2  Loose-1
   Strat_Series1  Silt-1 / Sand-1 / Silt-2 / Sand-2 / Silt-3 / Sand-3
 
-Fault-1 active for Strat_Series2 upward.  Gravel-1 is post-fault.
+Fault-1 offsets Strat_Series1 and Strat_Series2.  Gravel-1 is post-fault.
 
 Grid (also the simulation box):
   X : 380040 – 380120   Y : 5700875 – 5700945   Z : 40 – 125 m a.s.l. (ground surface at 125 m)
 
-Workflow: fault model -> structural model -> implicit and unstructured mesh with the wells
+Workflow: fault model -> structural model -> unstructured mesh with the wells
 MP1 and MO1 and the drift between them -> GOLEM simulation of a 90-day heat storage test
 (needs Docker with the GOLEM image).
 """
@@ -42,7 +42,6 @@ from core.meshing_components.explicit.unstructured.mesh_data import (
     load_wells_from_csv,
 )
 from core.meshing_components.meshing_visualization.meshing_visualization import plot_mesh_3d
-from core.meshing_components.implicit.export_implicit import create_implicit_structured_mesh
 from core.meshing_components.mesh_format.mesh_export import export_mesh_results_to_exodus
 from core.meshing_components.explicit.unstructured.refinement_mesh import (
     Refinement, LinearWellRefinement, FaultRefinement)
@@ -298,10 +297,7 @@ p.show()
 
 #%%
 
-# Compute 3D meshes based on the structural model result
-
-# Implicit structured mesh (without engineering objects)
-mesh_implicit = create_implicit_structured_mesh(geomodel_result=structural_model_result)
+# Compute the 3D mesh based on the structural model result
 
 # Load engineering objects and compute explicit unstructured mesh:
 # wells MP1 and MO1 (drift level z 63 m up to 69 / 76 m) and the drift between them
@@ -324,9 +320,8 @@ mesh_explicit_unstructured = create_unstructured_mesh_data(
 
 #%%
 
-# Plot the meshing results
+# Plot the meshing result
 plot_mesh_3d(mesh_explicit_unstructured, structural_model_result, show_plotter=True)
-plot_mesh_3d(mesh_implicit, structural_model_result, show_plotter=True)
 
 #%%
 
@@ -340,9 +335,9 @@ plot_mesh_3d(mesh_implicit, structural_model_result, show_plotter=True)
 
 # Simulation with GOLEM: seasonal heat storage test (requires Docker with the GOLEM image)
 #
-# Water is pumped from MP1 into MO1 (rate 3, both at z = 69 m) for 90 days while the
-# injection point is held at 40 °C; the run then continues until 2 years to show the
-# recovery. The physics is a hand-written GOLEM input file (custom problem); the rock
+# Water is pumped from MP1 into MO1 (constant_rate = 3 in the GOLEM input, both at z = 69 m)
+# for 90 days while the injection point is held at 40 °C; the run then continues until
+# 2 years to show the recovery. The physics is a hand-written GOLEM input file (custom problem); the rock
 # properties per mesh block and the injection schedule are documented in its header.
 # A full run takes several hours on 4 cores and writes a few GB of results.
 _SIM_DIR = os.path.join(_INPUT_DATA_DIR, 'simulation')
